@@ -20,7 +20,7 @@ export default function EquipoPanel({ onClose, miMail }) {
     if (lista.some((c) => c.email === mail)) { setAviso("Ese mail ya está en el equipo."); return; }
     const { error } = await db.agregarColaborador(mail, nombre);
     if (error) { setAviso("No se pudo agregar. Probá de nuevo."); return; }
-    setEmail(""); setNombre(""); setAviso(`Listo: ${mail} ya puede entrar en ${window.location.host}/panel con su mail.`);
+    setEmail(""); setNombre(""); setAviso(`Listo: ${mail} ya puede entrar en $access-app-rosario.vercel.app/panel con su mail.`);
     cargar();
   };
   const sacar = async (c) => {
@@ -37,7 +37,7 @@ export default function EquipoPanel({ onClose, miMail }) {
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2"><Users size={19} className="text-sky-600" /> Equipo</h2>
             <button onClick={onClose} aria-label="Cerrar" className="p-1.5 rounded-lg hover:bg-slate-100"><X size={20} /></button>
           </div>
-          <p className="text-xs text-slate-600 mb-3">Las personas de esta lista entran en <b>{window.location.host}/panel</b> con su mail (les llega un enlace, sin contraseña) y pueden relevar, moderar sugerencias y agregar lugares.</p>
+          <p className="text-xs text-slate-600 mb-3">Las personas de esta lista entran en <b>access-app-rosario.vercel.app/panel</b> con su mail (les llega un enlace, sin contraseña) y pueden relevar, moderar sugerencias y agregar lugares.</p>
 
           <ul className="divide-y divide-slate-100 border border-slate-200 rounded-xl mb-4">
             {lista.map((c) => (

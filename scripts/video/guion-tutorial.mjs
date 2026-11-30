@@ -11,6 +11,11 @@ export default {
   ancho: ANCHO, alto: ALTO,
   ubicacion: { latitude: -32.94782, longitude: -60.6541 }, // Auckland, Bv. Oroño 1121
   // Sugerencias de ejemplo que "mandó el público" (solo para el video)
+  // Equipo de ejemplo que se ve en "Equipo" (solo para el video)
+  equipoEjemplo: [
+    { email: "equipo@ejemplo.com", nombre: "Dueño del mapa", rol: "dueño", agregado: "2026-06-01T00:00:00Z" },
+    { email: "martin@ejemplo.com", nombre: "Martín", rol: "colaborador", agregado: "2026-07-01T00:00:00Z" },
+  ],
   sugerenciasEjemplo: [
     { id: 9001, place_id: "elcairo", wheelchair: "si", bano: "si", rampa: null, ascensor: null, braille: null, senas: null, comment: "Entrada sin escalones y baño amplio en planta baja.", name: null, status: "pending", created_at: new Date().toISOString() },
     { id: 9002, place_id: "teatro_comedia", wheelchair: null, bano: null, rampa: "si", ascensor: "no", braille: null, senas: null, comment: "Hay rampa en la entrada, pero no ascensor a la sala de arriba.", name: null, status: "pending", created_at: new Date().toISOString() },
@@ -63,15 +68,16 @@ export default {
       } },
 
     // ---------- Parte 3: el equipo ----------
-    { texto: "Las personas del equipo entran con el candadito de arriba, con el email y la contraseña que les da el responsable del proyecto.",
+    { texto: "El público no ve ningún acceso. Las personas del equipo entran por la dirección del panel, que es la misma de la página con barra panel al final. Escriben su mail y tocan Enviarme el enlace.",
       hacer: async (a, p) => {
-        await a.tocar(p.getByLabel("Acceso de administrador"));
+        await a.abrirPanel();
         await a.escribir(p.getByLabel("Email"), "equipo@ejemplo.com", 70);
-        await a.escribir(p.getByLabel("Contraseña"), "demostracion", 70);
-        await a.tocar(p.getByRole("button", { name: "Ingresar" }));
+        await a.tocar(p.getByRole("button", { name: /Enviarme el enlace/ })); await esperar(1500);
       } },
-    { texto: "Al entrar, el candadito se pone verde y aparecen las herramientas del equipo: Relevar, Sugerencias, Agregar lugar y Análisis.",
-      hacer: async (a, p) => { await esperar(1500); await a.posar(p.getByRole("button", { name: /Relevar/ })); await esperar(1500); await a.posar(p.getByRole("button", { name: /Análisis/ })); } },
+    { texto: "Les llega un mail con un enlace: lo tocan y entran. No hace falta contraseña, y la sesión queda abierta en ese celular o computadora.",
+      hacer: async (a, p, ms) => { await esperar(Math.max(1500, ms - 5000)); await a.entrarComo("equipo@ejemplo.com"); } },
+    { texto: "Adentro aparece el candadito verde y las herramientas del equipo: Relevar, Sugerencias, Agregar lugar y Análisis.",
+      hacer: async (a, p) => { await esperar(1200); await a.posar(p.getByRole("button", { name: /Relevar/ })); await esperar(1500); await a.posar(p.getByRole("button", { name: /Análisis/ })); } },
     { texto: "Relevar es para salir a la calle. La app ordena los lugares por cercanía y marca los que todavía no tienen datos. Elegís uno, tocás si es accesible y el detalle, y Guardar. Queda publicado al instante.",
       hacer: async (a, p) => {
         await a.tocar(p.getByRole("button", { name: /Relevar/ })); await esperar(2500);
@@ -97,8 +103,17 @@ export default {
         await a.tocar(p.getByRole("button", { name: /Análisis/ })); await esperar(4500);
         await a.tocar(p.getByRole("dialog", { name: /Análisis/ }).getByLabel("Cerrar"));
       } },
-    { texto: "Para salir, tocá otra vez el candadito.",
-      hacer: async (a, p) => { await a.tocar(p.getByLabel("Salir del modo administrador")); } },
+    { texto: "El dueño tiene además el botón Equipo. Ahí suma colaboradores con su nombre y su mail, o los saca con el tachito. Cada uno entra con su propio mail.",
+      hacer: async (a, p) => {
+        await a.tocar(p.getByLabel("Equipo", { exact: true })); await esperar(1500);
+        const e = p.getByRole("dialog", { name: "Equipo" });
+        await a.escribir(e.getByLabel("Nombre"), "Lucía", 90);
+        await a.escribir(e.getByLabel("Mail del colaborador"), "lucia@ejemplo.com", 60);
+        await a.tocar(e.getByRole("button", { name: "Agregar al equipo" })); await esperar(2500);
+        await a.tocar(e.getByLabel("Cerrar"));
+      } },
+    { texto: "Para salir, tocá el candadito verde.",
+      hacer: async (a, p) => { await a.tocar(p.getByLabel("Salir del panel del equipo")); } },
 
     // ---------- Cierre ----------
     { texto: "Y si tenés una consulta, escribinos por WhatsApp o por mail. Gracias por ayudar a que Rosario sea más accesible.",

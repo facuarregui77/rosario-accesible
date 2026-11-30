@@ -43,7 +43,7 @@ const CAPA = `
     const s = document.createElement("div"); s.id = "tut-sub"; document.body.appendChild(s);
   })();`;
 
-function acciones(p) {
+function acciones(p, recargar) {
   const mover = async (x, y) => { await p.evaluate(([x, y]) => { const c = document.getElementById("tut-cursor"); c.style.left = x + "px"; c.style.top = y + "px"; }, [x, y]); await esperar(800); };
   const onda = async () => { await p.evaluate(() => { const c = document.getElementById("tut-cursor"); c.classList.remove("toca"); void c.offsetWidth; c.classList.add("toca"); }); };
   const centro = async (loc) => {
@@ -74,6 +74,9 @@ function acciones(p) {
       }, [t, sub]);
       if (ms) { await esperar(ms); await this.quitarTitulo(); }
     },
+    // Entra al panel del equipo como si se hubiera tocado el enlace del mail (sesión de demostración)
+    async entrarComo(email) { await recargar(email); },
+    async abrirPanel() { await recargar(null); },
     async quitarTitulo() {
       await p.evaluate(() => { const d = document.getElementById("tut-tit"); if (d) { d.style.opacity = "0"; setTimeout(() => d.remove(), 700); } });
       await esperar(700);
@@ -100,10 +103,10 @@ async function subtitular(p, texto, ms, anotar) {
   const partes = partirFrase(texto);
   const total = partes.reduce((s, x) => s + x.length, 0);
   for (const parte of partes) {
-    if (anotar) anotar(parte); else await p.evaluate((t) => { document.getElementById("tut-sub").textContent = t; }, parte);
+    if (anotar) anotar(parte); else await p.evaluate((t) => { const s = document.getElementById("tut-sub"); if (s) s.textContent = t; }, parte).catch(() => {});   // si justo se recarga la página, se saltea
     await esperar((ms * parte.length) / total);
   }
-  if (anotar) anotar(null); else await p.evaluate(() => { document.getElementById("tut-sub").textContent = ""; });
+  if (anotar) anotar(null); else await p.evaluate(() => { const s = document.getElementById("tut-sub"); if (s) s.textContent = ""; }).catch(() => {});
 }
 
 // ---------- Base de datos simulada (nada sale hacia Supabase) ----------
@@ -112,8 +115,9 @@ function jwtFalso(email) {
   const exp = Math.floor(Date.now() / 1000) + 86400;
   return `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "00000000-0000-4000-8000-000000000001", email, role: "authenticated", aud: "authenticated", exp })}.firma-de-demostracion`;
 }
-async function simularNube(ctx, ejemplos) {
+async function simularNube(ctx, ejemplos, equipo) {
   let pendientes = [...(ejemplos || [])];
+  let lista = [...(equipo || [])];
   await ctx.route(/\/(auth|rest|storage)\/v1\//, async (route) => {
     const req = route.request(), url = req.url(), metodo = req.method();
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -124,6 +128,17 @@ async function simularNube(ctx, ejemplos) {
       return json({ access_token: jwtFalso(email), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: "demo", user });
     }
     if (url.includes("/auth/v1/logout")) return route.fulfill({ status: 204, body: "" });
+    if (url.includes("/rest/v1/rpc/mail_habilitado")) return json(true);
+    if (url.includes("/rest/v1/colaboradores")) {
+      if (metodo === "GET") {
+        // "¿qué rol tiene esta persona?" → un solo registro; si no, la lista completa
+        const m = decodeURIComponent((url.match(/email=eq\.([^&]+)/) || [])[1] || "");
+        if (m) { const c = lista.find((x) => x.email === m); return json(c ? { rol: c.rol } : null); }
+        return json(lista);
+      }
+      if (metodo === "POST") { try { lista.push({ ...JSON.parse(req.postData()), agregado: new Date().toISOString() }); } catch (e) {} return json([], 201); }
+      if (metodo === "DELETE") { const m = decodeURIComponent((url.match(/email=eq\.([^&]+)/) || [])[1] || ""); lista = lista.filter((c) => c.email !== m); return json([], 200); }
+    }
     if (url.includes("/auth/v1/")) return json({});
     if (url.includes("/rest/v1/access_suggestions")) {
       if (metodo === "GET") return json(pendientes);
@@ -161,7 +176,7 @@ export async function grabar(g, { raiz, puerto }) {
     locale: "es-AR", serviceWorkers: "block", geolocation: g.ubicacion, permissions: ["geolocation"],
     ...(cuadros ? {} : { recordVideo: { dir: TMP, size: { width: g.ancho, height: g.alto } } }),
   });
-  await simularNube(ctx, g.sugerenciasEjemplo);
+  await simularNube(ctx, g.sugerenciasEjemplo, g.equipoEjemplo);
   const p = await ctx.newPage();
   if (cuadros) {
     const cdp = await ctx.newCDPSession(p);
@@ -176,9 +191,27 @@ export async function grabar(g, { raiz, puerto }) {
   const t0 = Date.now();
   await p.goto(`http://localhost:${puerto}/`);
   await p.waitForFunction(() => { const a = document.querySelector(".leaflet-control-attribution"); return a && a.innerText.includes("OpenFreeMap") && !a.innerText.includes("Esri"); }, null, { timeout: 60000 }).catch(() => {});
-  await p.evaluate(CAPA);
-  await p.evaluate(([l, ab, an]) => { const r = document.documentElement.style; r.setProperty("--sub-letra", l); r.setProperty("--sub-abajo", ab); r.setProperty("--sub-ancho", an); }, [g.letra || "21px", g.subAbajo || "26px", g.subAncho || "78%"]);
-  const a = acciones(p);
+  const capa = async () => {
+    await p.evaluate(CAPA);
+    await p.evaluate(([l, ab, an]) => { const r = document.documentElement.style; r.setProperty("--sub-letra", l); r.setProperty("--sub-abajo", ab); r.setProperty("--sub-ancho", an); }, [g.letra || "21px", g.subAbajo || "26px", g.subAncho || "78%"]);
+  };
+  await capa();
+  // Sesión de demostración: se guarda como la guardaría Supabase al tocar el enlace del mail, y se abre /panel
+  const ref = ((fs.readFileSync(path.join(raiz, ".env.local"), "utf8").match(/VITE_SUPABASE_URL=https:\/\/([a-z0-9]+)\./) || [])[1]);
+  const recargar = async (email) => {
+    if (!email) {   // solo abrir /panel, sin sesión (la pantalla de entrada)
+      await p.goto(`http://localhost:${puerto}/panel`);
+      await p.waitForFunction(() => document.querySelector(".leaflet-container"), null, { timeout: 30000 });
+      await capa(); await esperar(1200); return;
+    }
+    const user = { id: "00000000-0000-4000-8000-000000000001", aud: "authenticated", role: "authenticated", email, app_metadata: {}, user_metadata: {} };
+    const sesion = { access_token: jwtFalso(email), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: "demo", user };
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [`sb-${ref}-auth-token`, JSON.stringify(sesion)]);
+    await p.goto(`http://localhost:${puerto}/panel`);
+    await p.waitForFunction(() => document.querySelector(".leaflet-container"), null, { timeout: 30000 });
+    await capa(); await esperar(2500);
+  };
+  const a = acciones(p, recargar);
   if (g.preparar) await g.preparar(a, p);
   await esperar(1200);
   const inicio = Date.now() - t0;   // desde acá empieza el video final
