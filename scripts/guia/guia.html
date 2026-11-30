@@ -167,7 +167,7 @@
 </figure>
 <ul>
 <li><b>Botón ⓘ (Acerca de).</b> Explica el proyecto, de dónde salen los datos y cómo colaborar. Tiene el botón "Compartir el mapa" y el ajuste de <b>Alto contraste</b>.</li>
-<li><b>Candado.</b> Es la entrada del administrador. El público no lo necesita.</li>
+<li><b>El público no ve ningún acceso.</b> El equipo entra por la dirección <b>/panel</b> (ver 5.1).</li>
 <li><b>Buscador.</b> Se escribe parte del nombre y aparece una lista en vivo. No distingue mayúsculas ni acentos ("cafe" encuentra "Café"). Mientras se escribe, el mapa se acomoda solo a los resultados. La ✕ limpia la búsqueda.</li>
 <li><b>Cerca de mí.</b> Pide la ubicación y ordena la lista de más cerca a más lejos, mostrando la distancia de cada lugar. De entrada muestra lo que está a menos de 1 km; el radio se cambia arriba de la lista (500 m, 1 km, 2 km o toda la ciudad). En el mapa aparece un punto azul que dice "Estás acá". Se apaga tocando el mismo botón.</li>
 <li><b>Rampas.</b> Prende o apaga los íconos de rampas y cruces accesibles (ver 4.6).</li>
@@ -289,22 +289,20 @@
 <h2><span class="n">5</span>Lo que hace el administrador</h2>
 <p class="intro">Las tareas de quienes tienen cuenta de administrador: cargar y corregir datos, moderar lo que propone el público y sumar colaboradores.</p>
 <h3><span class="k">5.1</span>Entrar y salir</h3>
-<div class="flota"><figure id="f10" class="der"><img alt="Ventana de acceso" src="img/login.jpg"/><figcaption>La ventana de acceso.</figcaption></figure><ol class="pasos">
-<li>Abrir la app y tocar el <b>candado</b>, al lado del título.</li>
-<li>Escribir el <b>email y la contraseña</b> de administrador.</li>
-<li>El candado se pone verde y aparecen los botones de administrador: Análisis, Relevar, Sugerencias y Agregar lugar. En las fichas aparece "Editar".</li>
-<li>Para salir, tocar el candado otra vez.</li>
+<div class="flota"><figure id="f10" class="der"><img alt="Ventana de acceso" src="img/login.jpg"/><figcaption>La entrada al panel del equipo.</figcaption></figure><ol class="pasos">
+<li>Entrar a <b>access-app-rosario.vercel.app/panel</b> (el público no ve ningún botón de acceso).</li>
+<li>Escribir el <b>mail</b> y tocar <b>Enviarme el enlace</b>. No hay contraseña: llega un mail con un enlace, y se toca desde el mismo celular o computadora.</li>
+<li>Aparece el candadito verde y los botones del equipo: Análisis, Relevar, Sugerencias y Agregar lugar. En las fichas aparece "Editar". La sesión queda abierta en ese dispositivo.</li>
+<li>Para salir, tocar el candadito verde.</li>
 </ol></div>
 <h3><span class="k">5.2</span>Sumar o quitar colaboradores</h3>
-<p>El registro público está cerrado: las cuentas las crea a mano el responsable del proyecto. Todas tienen el mismo poder (editar, relevar, moderar y borrar), así que conviene sumar solo gente de confianza y darle a cada persona su propia cuenta.</p>
+<p>Lo hace el dueño desde la propia app. Solo entran los mails de la lista del equipo; todos tienen el mismo poder (editar, relevar, moderar y borrar), así que conviene sumar solo gente de confianza.</p>
 <ol class="pasos">
-<li>Entrar a <b>supabase.com</b> y abrir el proyecto.</li>
-<li>En el menú de la izquierda: <b>Authentication</b> → pestaña <b>Users</b>.</li>
-<li>Arriba a la derecha: <b>Add user</b> → <b>Create new user</b>.</li>
-<li>Poner email y contraseña y tildar <b>Auto Confirm User</b> (si no se tilda, la persona no puede entrar).</li>
-<li>Tocar <b>Create user</b> y pasarle a la persona su email, su contraseña y el enlace de la app por un medio privado.</li>
+<li>Entrar al panel (ver 5.1). El dueño ve, al lado del candadito verde, el botón <b>Equipo</b> (dos personitas).</li>
+<li>Escribir el nombre y el mail de la persona y tocar <b>Agregar al equipo</b>.</li>
+<li>Pasarle la dirección <b>access-app-rosario.vercel.app/panel</b>: entra con su mail, sin contraseña.</li>
 </ol>
-<p><b>Para quitar a alguien:</b> Authentication → Users → los tres puntitos de esa persona → Delete user. Solo le saca el acceso; no borra nada de lo que cargó.</p>
+<p><b>Para quitar a alguien:</b> Equipo → el tachito al lado de su nombre. Deja de poder entrar al panel; no se borra nada de lo que cargó.</p>
 <h3><span class="k">5.3</span>Qué se carga de cada lugar</h3>
 <p>Todas las formas de cargar datos llenan lo mismo:</p>
 <ul>
@@ -658,7 +656,7 @@
 </ol>
 <h3><span class="k">12.3</span>Cuando alguien deja el equipo</h3>
 <ol class="pasos">
-<li>Borrar su cuenta de administrador (ver 5.2). Lo que cargó queda en el mapa.</li>
+<li>Sacarlo del Equipo (ver 5.2). Lo que cargó queda en el mapa.</li>
 <li>Sacarlo de GitHub, Supabase y Vercel (ver 7.2).</li>
 <li>Cambiar la contraseña de cualquier cuenta que haya conocido y, si tenía la clave de rutas, generar una nueva y reemplazarla en Vercel.</li>
 </ol>

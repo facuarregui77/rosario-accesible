@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Accessibility, Star, X, Filter, BarChart3, CheckCircle2, Search, ChevronLeft, List, Lock, Unlock, Lightbulb, ClipboardList, ChevronRight, SlidersHorizontal, Navigation, Plus, Info, LocateFixed } from "lucide-react";
+import { Accessibility, Star, X, Filter, BarChart3, CheckCircle2, Search, ChevronLeft, List, Lock, Unlock, Lightbulb, ClipboardList, ChevronRight, SlidersHorizontal, Navigation, Plus, Info, LocateFixed, Users } from "lucide-react";
 // Capa de datos: nube (Supabase) con fallback automático a localStorage
 import * as db from "./db";
 import { PLACES } from "./data/places";
@@ -15,6 +15,7 @@ import SuggestionsPanel from "./components/SuggestionsPanel";
 import DetailPanel from "./components/DetailPanel";
 import AnalysisPanel from "./components/AnalysisPanel";
 import LoginModal from "./components/LoginModal";
+import EquipoPanel from "./components/EquipoPanel";
 import AboutModal from "./components/AboutModal";
 import AddPlaceModal from "./components/AddPlaceModal";
 import ContactButtons from "./components/ContactButtons";
@@ -72,6 +73,9 @@ export default function App() {
   useEffect(() => { if (filtersOpen) setSidebarOpen(false); }, [filtersOpen]);
   const [admin, setAdmin] = useState(() => !db.cloud && typeof window !== "undefined" && localStorage.getItem("admin_mode") === "1");
   const [showLogin, setShowLogin] = useState(false);
+  const [showEquipo, setShowEquipo] = useState(false);
+  const [rol, setRol] = useState(null);            // "dueño" | "colaborador" | null
+  const [miMail, setMiMail] = useState("");
   const [showAbout, setShowAbout] = useState(false);
   // "Cerca de mí": ubicación del usuario + radio de búsqueda
   const [userPos, setUserPos] = useState(null);       // {lat, lng, accuracy}
@@ -98,19 +102,31 @@ export default function App() {
     try { localStorage.setItem("alto_contraste", highContrast ? "1" : "0"); } catch (e) {}
   }, [highContrast]);
 
-  // En modo nube, "admin" = sesión activa de Supabase
+  // El público nunca ve un login. El panel del equipo se abre entrando a la dirección /panel.
+  const enPanel = typeof window !== "undefined" && (window.location.pathname.replace(/\/+$/, "") === "/panel" || new URLSearchParams(window.location.search).has("panel"));
+  const salirDePanel = () => { if (enPanel) window.history.replaceState(null, "", "/"); };
+
+  // En modo nube, "admin" = sesión activa Y estar en la lista de colaboradores (dueño o colaborador)
   useEffect(() => {
     if (!db.cloud) return;
-    db.getSession().then((s) => setAdmin(!!s));
-    const unsub = db.onAuthChange((s) => setAdmin(!!s));
+    const revisar = async (s) => {
+      const r = await db.miRol(s);
+      setRol(r); setAdmin(!!r); setMiMail(s ? (s.user.email || "").toLowerCase() : "");
+      if (s && !r) { await db.signOut(); }   // logueado pero fuera de la lista: se cierra la sesión
+    };
+    db.getSession().then((s) => { revisar(s); if (!s && enPanel) setShowLogin(true); });
+    const unsub = db.onAuthChange((s) => { revisar(s); if (s) setShowLogin(false); });
     return () => unsub();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Modo local (sin nube): en /panel se pide el código de administrador
+  useEffect(() => { if (!db.cloud && enPanel && !admin) toggleAdmin(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Activar / salir del modo edición (admin)
   const toggleAdmin = () => {
     if (db.cloud) {
-      if (admin) db.signOut();   // cerrar sesión
-      else setShowLogin(true);   // abrir login real
+      if (admin) { db.signOut(); salirDePanel(); }   // cerrar sesión y volver a la página pública
+      else setShowLogin(true);
       return;
     }
     // Modo local (sin nube): candado con código
@@ -529,12 +545,18 @@ export default function App() {
               className="shrink-0 ml-1 w-8 h-8 flex items-center justify-center rounded-lg border bg-white/70 text-sky-700 border-sky-300 hover:bg-white transition">
               <Info size={16} />
             </button>
-            <button onClick={toggleAdmin}
-              title={admin ? "Modo edición activado — tocá para salir" : "Acceso de administrador (editar información)"}
-              aria-label={admin ? "Salir del modo administrador" : "Acceso de administrador"} aria-pressed={admin}
+            {/* Solo el equipo ve estos botones (el público no ve ningún acceso) */}
+            {admin && rol === "dueño" && (
+              <button onClick={() => setShowEquipo(true)} title="Equipo: agregar o sacar colaboradores" aria-label="Equipo"
+                className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg border bg-white/70 text-sky-700 border-sky-300 hover:bg-white transition">
+                <Users size={15} />
+              </button>
+            )}
+            {admin && <button onClick={toggleAdmin}
+              title="Panel del equipo activado — tocá para salir" aria-label="Salir del panel del equipo" aria-pressed={admin}
               className={`shrink-0 w-8 h-8 flex items-center justify-center rounded-lg border transition ${admin ? "bg-emerald-600 text-white border-emerald-600" : "bg-white/70 text-slate-500 border-slate-300 hover:text-sky-700 hover:border-sky-300"}`}>
               {admin ? <Unlock size={15} /> : <Lock size={15} />}
-            </button>
+            </button>}
           </div>
           {/* Buscador con autocompletado */}
           <div className="w-full sm:flex-1 sm:max-w-md" ref={searchBoxRef}>
@@ -808,7 +830,8 @@ export default function App() {
           avgRating={avgRating(selectedLive.id)} />
       )}
       {showAnalysis && admin && <AnalysisPanel stats={stats} onClose={() => setShowAnalysis(false)} onReset={resetAccess} hasOverrides={!db.cloud && Object.keys(overrides).length > 0} />}
-      {showLogin && <LoginModal onClose={() => setShowLogin(false)} />}
+      {showLogin && <LoginModal onClose={() => { setShowLogin(false); salirDePanel(); }} />}
+      {showEquipo && rol === "dueño" && <EquipoPanel miMail={miMail} onClose={() => setShowEquipo(false)} />}
       {showAbout && <AboutModal onClose={() => setShowAbout(false)} stats={stats} highContrast={highContrast} onToggleContrast={() => setHighContrast((v) => !v)} />}
       {showSurvey && admin && (
         <SurveyMode places={data} onClose={() => setShowSurvey(false)}

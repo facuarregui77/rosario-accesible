@@ -168,6 +168,39 @@ export async function signIn(email, password) {
   const { error } = await sb.auth.signInWithPassword({ email, password });
   return { error };
 }
+// Entrada al panel del equipo SIN contraseña: llega un enlace al mail. Solo para mails de la lista de
+// colaboradores (si no está en la lista, ni se manda). Devuelve { error, noHabilitado }.
+export async function enviarEnlace(email) {
+  if (!cloud) return { error: { message: "Supabase no está configurado." } };
+  const sb = await getClient();
+  const correo = email.trim().toLowerCase();
+  const { data: ok, error: e1 } = await sb.rpc("mail_habilitado", { correo });
+  if (e1) return { error: e1 };
+  if (!ok) return { noHabilitado: true };
+  const { error } = await sb.auth.signInWithOtp({ email: correo, options: { emailRedirectTo: `${window.location.origin}/panel` } });
+  return { error };
+}
+// Rol de quien está logueado: "dueño", "colaborador" o null (logueado pero fuera de la lista, o sin sesión)
+export async function miRol(session) {
+  if (!cloud || !session) return null;
+  const sb = await getClient();
+  const { data } = await sb.from("colaboradores").select("rol").eq("email", (session.user.email || "").toLowerCase()).maybeSingle();
+  return data ? data.rol : null;
+}
+// Lista de colaboradores (la ve el equipo; agrega y saca el dueño)
+export async function listarColaboradores() {
+  const sb = await getClient();
+  const { data, error } = await sb.from("colaboradores").select("*").order("agregado", { ascending: true });
+  return { data: data || [], error };
+}
+export async function agregarColaborador(email, nombre) {
+  const sb = await getClient();
+  return sb.from("colaboradores").insert({ email: email.trim().toLowerCase(), nombre: nombre.trim() || null, rol: "colaborador" });
+}
+export async function sacarColaborador(email) {
+  const sb = await getClient();
+  return sb.from("colaboradores").delete().eq("email", email);
+}
 export async function signOut() {
   if (cloud) { const sb = await getClient(); await sb.auth.signOut(); }
 }
