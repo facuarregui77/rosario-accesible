@@ -29,3 +29,6 @@ VIDEO PROMOCIONAL.mp4
 VIDEO PROMOCIONAL CUADRADO.mp4
 # Musica elegida a mano para los videos (puede tener derechos de autor: no va al repo, que es publico)
 scripts/video/musica.mp3
+
+# Pruebas sueltas de Claude (no son parte del proyecto)
+/_*.mjs

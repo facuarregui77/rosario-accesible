@@ -1,4 +1,13 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, lazy, Suspense } from "react";
+// Ventanas que se usan poco (equipo, Acerca de, agregar lugar…): se bajan recién al abrirlas, así la app y el
+// mapa arrancan antes, sobre todo en el celular.
+const SurveyMode = lazy(() => import("./components/SurveyMode"));
+const SuggestionsPanel = lazy(() => import("./components/SuggestionsPanel"));
+const AnalysisPanel = lazy(() => import("./components/AnalysisPanel"));
+const LoginModal = lazy(() => import("./components/LoginModal"));
+const EquipoPanel = lazy(() => import("./components/EquipoPanel"));
+const AboutModal = lazy(() => import("./components/AboutModal"));
+const AddPlaceModal = lazy(() => import("./components/AddPlaceModal"));
 import { createPortal } from "react-dom";
 import { Accessibility, Star, X, Filter, BarChart3, CheckCircle2, Search, ChevronLeft, List, Lock, Unlock, Lightbulb, ClipboardList, ChevronRight, SlidersHorizontal, Navigation, Plus, Info, LocateFixed, Users } from "lucide-react";
 // Capa de datos: nube (Supabase) con fallback automático a localStorage
@@ -10,14 +19,7 @@ import RAMPS from "./rampas-rosario.json";
 import { distanceM, fmtDist } from "./lib/geo";
 import { AccessChip } from "./components/AccessChip";
 import RealMap from "./components/RealMap";
-import SurveyMode from "./components/SurveyMode";
-import SuggestionsPanel from "./components/SuggestionsPanel";
 import DetailPanel from "./components/DetailPanel";
-import AnalysisPanel from "./components/AnalysisPanel";
-import LoginModal from "./components/LoginModal";
-import EquipoPanel from "./components/EquipoPanel";
-import AboutModal from "./components/AboutModal";
-import AddPlaceModal from "./components/AddPlaceModal";
 import ContactButtons from "./components/ContactButtons";
 import { ROUTING_ON, fetchRoute, MODOS, fmtMin } from "./lib/routing";
 import RoutePanel from "./components/RoutePanel";
@@ -829,6 +831,7 @@ export default function App() {
           onAnnounce={announce}
           avgRating={avgRating(selectedLive.id)} />
       )}
+      <Suspense fallback={null}>
       {showAnalysis && admin && <AnalysisPanel stats={stats} onClose={() => setShowAnalysis(false)} onReset={resetAccess} hasOverrides={!db.cloud && Object.keys(overrides).length > 0} />}
       {showLogin && <LoginModal onClose={() => { setShowLogin(false); salirDePanel(); }} />}
       {showEquipo && rol === "dueño" && <EquipoPanel miMail={miMail} onClose={() => setShowEquipo(false)} />}
@@ -847,6 +850,7 @@ export default function App() {
           onPickOnMap={startPick}
           onSave={addPlace} onClose={() => { setShowAddPlace(false); setPicked(null); }} />
       )}
+      </Suspense>
     </div>
   );
 }
