@@ -95,15 +95,23 @@ export async function componer(raiz, grabado) {
   const fuente = fs.readFileSync(path.join(raiz, "scripts/guia/fonts/PlusJakartaSans.woff2")).toString("base64");
 
   // Audio final (igual para las dos versiones): voz más clara + música que se corre cuando hay voz
-  console.log("Mezclando la voz con la música…");
   const m = musica(tmp, largo);
   const audio = path.join(tmp, "audio.m4a");
+  if (!voz) {
+    // Solo música (sin voz en off): entra suave, sale suave y queda a volumen parejo para redes
+    console.log("Preparando la música…");
+    execFileSync("ffmpeg", ["-y", "-i", m.archivo, "-filter_complex",
+      `[0:a]${m.filtro}atrim=0:${largo.toFixed(2)},afade=t=in:d=1.2,afade=t=out:st=${(largo - 3).toFixed(2)}:d=3,loudnorm=I=-15:TP=-1.5:LRA=9,aresample=48000[a]`,
+      "-map", "[a]", "-t", largo.toFixed(2), "-c:a", "aac", "-b:a", "192k", audio], { stdio: "ignore" });
+  } else {
+  console.log("Mezclando la voz con la música…");
   execFileSync("ffmpeg", ["-y", "-i", voz, "-i", m.archivo, "-filter_complex",
     `[0:a]highpass=f=80,acompressor=threshold=-20dB:ratio=3:attack=5:release=90,volume=1.4,asplit=2[vz][lado];` +
     `[1:a]${m.filtro}atrim=0:${largo.toFixed(2)},afade=t=in:d=0.6,afade=t=out:st=${(largo - 2.5).toFixed(2)}:d=2.5,volume=0.42[mu];` +
     `[mu][lado]sidechaincompress=threshold=0.03:ratio=7:attack=20:release=450[md];` +
     `[vz][md]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]`,
     "-map", "[a]", "-t", largo.toFixed(2), "-c:a", "aac", "-b:a", "192k", audio], { stdio: "ignore" });
+  }
 
   const tarjetas = escenas.map((e, i) => e.tarjeta ? { ...e.tarjeta, desde: i === 0 ? 0 : e.desde, hasta: i === escenas.length - 1 ? largo : e.hasta } : null).filter(Boolean);
   const enTarjeta = (s) => tarjetas.some((c) => s.desde >= c.desde - 0.05 && s.desde < c.hasta);

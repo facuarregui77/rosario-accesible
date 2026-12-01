@@ -158,8 +158,9 @@ export async function grabar(g, { raiz, puerto }) {
   const salida = path.join(raiz, g.salida);
 
   console.log(`\n== ${g.nombre} ==`);
-  console.log("1/4 Generando la voz…");
-  g.escenas.forEach((e, i) => {
+  console.log(g.sinVoz ? "1/4 Sin voz: solo música" : "1/4 Generando la voz…");
+  if (g.sinVoz) g.escenas.forEach((e) => { e.ms = e.duracion || 4000; });
+  else g.escenas.forEach((e, i) => {
     e.audio = path.join(TMP, `voz-${i}.mp3`);
     execFileSync("python", ["-m", "edge_tts", "--voice", g.voz, `--rate=${g.velocidad || "-4%"}`, "--text", e.voz || e.texto, "--write-media", e.audio], { stdio: "ignore" });
     e.ms = duracion(e.audio);
@@ -171,26 +172,32 @@ export async function grabar(g, { raiz, puerto }) {
   // Celular (escala > 1): la grabación común sale a la mitad de tamaño, así que se capturan los cuadros de la
   // pantalla uno por uno en alta resolución. Computadora: grabación común.
   const cuadros = escala > 1 ? [] : null;
+  // g.url: grabar el sitio PUBLICADO (ahí funciona el mapa de Google, mucho más liviano y fluido que el de prueba)
+  const BASE = g.url || `http://localhost:${puerto}`;
   const ctx = await nav.newContext({
+    ...(g.url ? { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36" } : {}),
     viewport: { width: g.ancho, height: g.alto }, deviceScaleFactor: escala, isMobile: escala > 1, hasTouch: escala > 1,
     locale: "es-AR", serviceWorkers: "block", geolocation: g.ubicacion, permissions: ["geolocation"],
     ...(cuadros ? {} : { recordVideo: { dir: TMP, size: { width: g.ancho, height: g.alto } } }),
   });
-  await simularNube(ctx, g.sugerenciasEjemplo, g.equipoEjemplo);
+  if (!g.url) await simularNube(ctx, g.sugerenciasEjemplo, g.equipoEjemplo);
   const p = await ctx.newPage();
   if (cuadros) {
     const cdp = await ctx.newCDPSession(p);
     cdp.on("Page.screencastFrame", (f) => {
       const archivo = path.join(TMP, `c${String(cuadros.length).padStart(6, "0")}.jpg`);
       fs.writeFileSync(archivo, Buffer.from(f.data, "base64"));
-      cuadros.push({ archivo, t: Date.now() });
+      // el momento exacto en que se dibujó el cuadro (no cuando llegó): así el movimiento no salta
+      cuadros.push({ archivo, t: f.metadata && f.metadata.timestamp ? Math.round(f.metadata.timestamp * 1000) : Date.now() });
       cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
     });
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 96, maxWidth: g.ancho * escala, maxHeight: g.alto * escala, everyNthFrame: 1 });
   }
   const t0 = Date.now();
-  await p.goto(`http://localhost:${puerto}/`);
-  await p.waitForFunction(() => { const a = document.querySelector(".leaflet-control-attribution"); return a && a.innerText.includes("OpenFreeMap") && !a.innerText.includes("Esri"); }, null, { timeout: 60000 }).catch(() => {});
+  await p.goto(`${BASE}/`);
+  // esperar a que esté el mapa de fondo (Google u OpenFreeMap), no el de respaldo
+  await p.waitForFunction(() => !!document.querySelector('img[alt="Google"]') || [...document.querySelectorAll(".leaflet-control-attribution")].some((a) => a.innerText.includes("OpenFreeMap") && !a.innerText.includes("Esri")), null, { timeout: 60000 }).catch(() => {});
+  await esperar(1500);
   const capa = async () => {
     await p.evaluate(CAPA);
     await p.evaluate(([l, ab, an]) => { const r = document.documentElement.style; r.setProperty("--sub-letra", l); r.setProperty("--sub-abajo", ab); r.setProperty("--sub-ancho", an); }, [g.letra || "21px", g.subAbajo || "26px", g.subAncho || "78%"]);
@@ -200,14 +207,14 @@ export async function grabar(g, { raiz, puerto }) {
   const ref = ((fs.readFileSync(path.join(raiz, ".env.local"), "utf8").match(/VITE_SUPABASE_URL=https:\/\/([a-z0-9]+)\./) || [])[1]);
   const recargar = async (email) => {
     if (!email) {   // solo abrir /panel, sin sesión (la pantalla de entrada)
-      await p.goto(`http://localhost:${puerto}/panel`);
+      await p.goto(`${BASE}/panel`);
       await p.waitForFunction(() => document.querySelector(".leaflet-container"), null, { timeout: 30000 });
       await capa(); await esperar(1200); return;
     }
     const user = { id: "00000000-0000-4000-8000-000000000001", aud: "authenticated", role: "authenticated", email, app_metadata: {}, user_metadata: {} };
     const sesion = { access_token: jwtFalso(email), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: "demo", user };
     await p.evaluate(([k, v]) => localStorage.setItem(k, v), [`sb-${ref}-auth-token`, JSON.stringify(sesion)]);
-    await p.goto(`http://localhost:${puerto}/panel`);
+    await p.goto(`${BASE}/panel`);
     await p.waitForFunction(() => document.querySelector(".leaflet-container"), null, { timeout: 30000 });
     await capa(); await esperar(2500);
   };
@@ -216,7 +223,7 @@ export async function grabar(g, { raiz, puerto }) {
   await esperar(1200);
   const inicio = Date.now() - t0;   // desde acá empieza el video final
   const subtitulos = [];
-  const anotar = g.componer ? (texto) => {
+  const anotar = g.sinVoz ? () => {} : g.componer ? (texto) => {
     const t = (Date.now() - t0 - inicio) / 1000;
     if (subtitulos.length && subtitulos.at(-1).hasta == null) subtitulos.at(-1).hasta = t;
     if (texto) subtitulos.push({ texto, desde: t, hasta: null });
@@ -255,6 +262,12 @@ export async function grabar(g, { raiz, puerto }) {
 
   if (g.componer) {
     // La pantalla del celular y la voz quedan sueltas: compositor.mjs arma con ellas las versiones finales
+    const largo0 = (fin - inicio) / 1000;
+    if (cuadros) console.log(`   fluidez: ${(cuadros.filter((c) => c.t >= t0 + inicio && c.t < t0 + fin).length / largo0).toFixed(1)} cuadros por segundo grabados`);
+    if (g.sinVoz) {
+      const escenas = g.escenas.map((e) => ({ ...e, desde: (e.desde - inicio) / 1000, hasta: (e.hasta - inicio) / 1000 }));
+      return { pantalla: webm, voz: null, largo: largo0, subtitulos: [], escenas, tmp: TMP };
+    }
     const voz = path.join(TMP, "voz.wav");
     const ent = [], fil = [];
     g.escenas.forEach((e, i) => { const d = Math.max(0, Math.round(e.desde - inicio)); ent.push("-i", e.audio); fil.push(`[${i}:a]adelay=${d}|${d}[v${i}]`); });

@@ -1,4 +1,5 @@
 // ---- "Cómo llego": rutas en silla de ruedas, a pie, en bici y en auto (OpenRouteService) ----
+// Desde el 24/11/2026 OpenRouteService atiende en api.heigit.org (la dirección vieja api.openrouteservice.org dejó de andar).
 // Sanitizamos la clave: dejamos solo ASCII imprimible (saca BOM/espacios invisibles que rompen
 // el header de fetch con "String contains non ISO-8859-1 code point").
 const ORS_KEY = (import.meta.env.VITE_ORS_API_KEY || "").replace(/[^\x21-\x7E]/g, "");
@@ -18,7 +19,7 @@ export const MODOS = [
 // Pide una ruta entre dos puntos [lng,lat] para un perfil. Devuelve { coords:[[lat,lng]], distance, duration, pasos }.
 export async function fetchRoute(start, end, perfil = "wheelchair") {
   if (!ORS_KEY) throw new Error("El ruteo todavía no está configurado.");
-  const res = await fetch(`https://api.openrouteservice.org/v2/directions/${perfil}/geojson`, {
+  const res = await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${perfil}/geojson`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: ORS_KEY },
     body: JSON.stringify({ coordinates: [start, end], language: "es", instructions: true, units: "m" }),
