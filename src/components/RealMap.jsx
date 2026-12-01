@@ -210,7 +210,9 @@ export default function RealMap({ places, selected, onSelect, avgRating, ramps, 
     };
     const cargarGoogle = async () => {
       // Carga la librería oficial de Google Maps y la dibuja como fondo de Leaflet (nuestros pines van arriba)
-      await new Promise((ok, mal) => {
+      // La librería de Google ya se empezó a bajar desde index.html (window.__googleMaps); la pieza que la dibuja
+      // en Leaflet se baja al mismo tiempo, no después.
+      const googleListo = window.__googleMaps || new Promise((ok, mal) => {
         window.gm_authFailure = () => mal(new Error("clave de Google no válida o sin habilitar"));
         if (window.google && window.google.maps) return ok();
         window.__googleListo = ok;
@@ -218,9 +220,11 @@ export default function RealMap({ places, selected, onSelect, avgRating, ramps, 
         sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(CLAVE_GOOGLE)}&language=es&region=AR&loading=async&callback=__googleListo`;
         sc.async = true; sc.onerror = () => mal(new Error("no cargó Google Maps"));
         document.head.appendChild(sc);
-        setTimeout(() => mal(new Error("Google Maps tardó demasiado")), 12000);
       });
-      const { default: GoogleMutant } = await import("leaflet.gridlayer.googlemutant");
+      const [{ default: GoogleMutant }] = await Promise.all([
+        import("leaflet.gridlayer.googlemutant"),
+        Promise.race([googleListo, new Promise((_, mal) => setTimeout(() => mal(new Error("Google Maps tardó demasiado")), 12000))]),
+      ]);
       if (mapRef.current !== map) return;
       const google = new GoogleMutant({
         type: "roadmap",

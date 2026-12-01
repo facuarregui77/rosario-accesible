@@ -1,6 +1,24 @@
 <!doctype html>
 <html lang="es">
   <head>
+    <!-- Mapa de Google: se empieza a pedir apenas se abre la página, en paralelo con la app (antes se pedía
+         recién cuando la app terminaba de arrancar y el fondo tardaba varios segundos más en el celular). -->
+    <script>
+      (function () {
+        var k = "%VITE_GOOGLE_MAPS_KEY%";
+        if (!k || k.charAt(0) === "%") return;
+        window.__googleMaps = new Promise(function (ok, mal) {
+          window.__googleListo = ok;
+          window.gm_authFailure = function () { mal(new Error("clave de Google no válida o sin habilitar")); };
+          var s = document.createElement("script");
+          s.async = true;
+          s.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(k) + "&language=es&region=AR&loading=async&callback=__googleListo";
+          s.onerror = function () { mal(new Error("no cargó Google Maps")); };
+          document.head.appendChild(s);
+        });
+        window.__googleMaps.catch(function () {});
+      })();
+    </script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
